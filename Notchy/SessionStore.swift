@@ -118,6 +118,7 @@ class SessionStore {
 
     func selectSession(_ id: UUID) {
         activeSessionId = id
+        focusSession(id)
     }
 
     func focusSession(_ id: UUID) {
@@ -131,6 +132,10 @@ class SessionStore {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         if sessions[index].terminalStatus != status {
             let previous = sessions[index].terminalStatus
+            // Don't let idle overwrite taskCompleted — keep the green checkmark
+            // until Claude starts working again
+            // Keep green checkmark until Claude starts working again
+            if previous == .taskCompleted && (status == .idle || status == .waitingForInput) { return }
             sessions[index].terminalStatus = status
             updateSleepPrevention()
 
@@ -155,12 +160,6 @@ class SessionStore {
                         return
                     }
                     SessionStore.shared.updateTerminalStatus(id, status: .taskCompleted)
-                    // Auto-clear taskCompleted after 3 seconds
-                    try? await Task.sleep(for: .seconds(3))
-                    guard let idx2 = self.sessions.firstIndex(where: { $0.id == id }),
-                          self.sessions[idx2].terminalStatus == .taskCompleted else { return }
-                    self.sessions[idx2].terminalStatus = .idle
-                    NotificationCenter.default.post(name: .NotchyNotchStatusChanged, object: nil)
                 }
             }
         }
