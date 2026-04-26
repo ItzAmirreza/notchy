@@ -4,7 +4,7 @@ struct SessionTabBar: View {
     @Bindable var sessionStore: SessionStore
 
     var body: some View {
-        HStack(spacing: 2) {
+        FlowLayout(spacing: 2) {
             ForEach(sessionStore.sessions) { session in
                 SessionTab(
                     session: session,
@@ -16,7 +16,52 @@ struct SessionTabBar: View {
                 )
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// Wrapping horizontal layout — tabs flow to the next row when they exceed
+/// the available width rather than forcing the container wider.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 2
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        return resolve(sizes: sizes, maxWidth: proposal.width ?? .infinity).totalSize
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let info = resolve(sizes: sizes, maxWidth: bounds.width)
+        for (index, position) in info.positions.enumerated() {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + position.x, y: bounds.minY + position.y),
+                proposal: ProposedViewSize(sizes[index])
+            )
+        }
+    }
+
+    private func resolve(sizes: [CGSize], maxWidth: CGFloat) -> (positions: [CGPoint], totalSize: CGSize) {
+        var positions: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var maxRowWidth: CGFloat = 0
+
+        for size in sizes {
+            if x + size.width > maxWidth && x > 0 {
+                y += rowHeight + spacing
+                x = 0
+                rowHeight = 0
+            }
+            positions.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            maxRowWidth = max(maxRowWidth, x - spacing)
+            rowHeight = max(rowHeight, size.height)
+        }
+
+        let totalHeight = y + rowHeight
+        let totalWidth = maxWidth.isFinite ? min(maxRowWidth, maxWidth) : maxRowWidth
+        return (positions, CGSize(width: totalWidth, height: totalHeight))
     }
 }
 

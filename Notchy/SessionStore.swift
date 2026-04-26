@@ -150,15 +150,10 @@ class SessionStore {
             }
             else if status == .idle && previous == .working {
                 // Delay 3s before treating as "task completed"
-                let workingStartedAt = sessions[index].workingStartedAt
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(3))
                     guard let idx = self.sessions.firstIndex(where: { $0.id == id }),
                           self.sessions[idx].terminalStatus == .idle else { return }
-                    // Only trigger taskCompleted for tasks that ran >10s
-                    if let started = workingStartedAt, Date().timeIntervalSince(started) < 10 {
-                        return
-                    }
                     SessionStore.shared.updateTerminalStatus(id, status: .taskCompleted)
                 }
             }
@@ -171,6 +166,7 @@ class SessionStore {
         guard let url = Bundle.main.url(forResource: name, withExtension: "mp3") else { return }
         do {
             audioPlayer = try AVAudioPlayer(contentsOf: url)
+            audioPlayer?.volume = 1.5
             audioPlayer?.play()
             lastSoundPlayedAt = now
         } catch {}

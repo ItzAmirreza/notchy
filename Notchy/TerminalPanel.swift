@@ -10,15 +10,31 @@ class TerminalPanel: NSPanel {
     private static let collapsedHeight: CGFloat = 44
     private var expandedHeight: CGFloat = 160
 
+    private static let widthKey = "panelWidth"
+    private static let heightKey = "panelExpandedHeight"
+    private static let defaultWidth: CGFloat = 480
+    private static let defaultHeight: CGFloat = 160
+    private static let minWidth: CGFloat = 320
+    private static let minHeight: CGFloat = 100
+
     init(sessionStore: SessionStore) {
         self.sessionStore = sessionStore
 
+        // Restore the user's previously-adjusted size. Fall back to a reasonable
+        // default on first launch or if the persisted value is below our min.
+        let savedWidth = UserDefaults.standard.double(forKey: Self.widthKey)
+        let savedHeight = UserDefaults.standard.double(forKey: Self.heightKey)
+        let initialWidth = savedWidth >= Double(Self.minWidth) ? CGFloat(savedWidth) : Self.defaultWidth
+        let initialHeight = savedHeight >= Double(Self.minHeight) ? CGFloat(savedHeight) : Self.defaultHeight
+
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 160),
+            contentRect: NSRect(x: 0, y: 0, width: initialWidth, height: initialHeight),
             styleMask: [.borderless, .resizable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: true
         )
+
+        self.expandedHeight = initialHeight
 
         isFloatingPanel = true
         level = .floating
@@ -28,7 +44,7 @@ class TerminalPanel: NSPanel {
         isOpaque = false
         animationBehavior = .none
         hidesOnDeactivate = false
-        minSize = NSSize(width: 320, height: 100)
+        minSize = NSSize(width: Self.minWidth, height: Self.minHeight)
 
         let contentView = PanelContentView(
             sessionStore: sessionStore,
@@ -36,6 +52,11 @@ class TerminalPanel: NSPanel {
             onToggleExpand: { [weak self] in self?.handleToggleExpand() }
         )
         let hosting = ClickThroughHostingView(rootView: contentView)
+        // Don't let SwiftUI's intrinsic content size dictate the window frame.
+        // When session status icons change (e.g. spinner → checkmark), the
+        // SwiftUI tree's intrinsic width can change; without this, that change
+        // can propagate up and clobber the user's resized width.
+        hosting.sizingOptions = []
         self.contentView = hosting
 
         NotificationCenter.default.addObserver(
@@ -65,6 +86,46 @@ class TerminalPanel: NSPanel {
             name: .NotchyExpandPanel,
             object: nil
         )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleWindowDidResize),
+            name: NSWindow.didResizeNotification,
+            object: self
+        )
+    }
+
+    @objc private func handleWindowDidResize(_ notification: Notification) {
+        // Only persist size while the user is actively dragging the resize
+        // handle. Programmatic and system-initiated resize events (e.g. content
+        // re-layout when Claude state changes) would otherwise clobber the
+        // user's preferred width.
+        guard inLiveResize else { return }
+        UserDefaults.standard.set(Double(frame.width), forKey: Self.widthKey)
+        if sessionStore.isTerminalExpanded {
+            expandedHeight = frame.height
+            UserDefaults.standard.set(Double(frame.height), forKey: Self.heightKey)
+        }
+    }
+
+    // Lock the panel's width to whatever it currently is unless the user is
+    // actively live-resizing. Height/origin always pass through. This defeats
+    // any system- or content-driven resize that would otherwise change the
+    // user's preferred width — `handleToggleExpand` already preserves width
+    // when it calls setFrame, so the clamp is a no-op for our own calls.
+    private func clampWidth(_ rect: NSRect) -> NSRect {
+        guard !inLiveResize else { return rect }
+        var clamped = rect
+        clamped.size.width = frame.width
+        return clamped
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        super.setFrame(clampWidth(frameRect), display: flag)
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool, animate animateFlag: Bool) {
+        super.setFrame(clampWidth(frameRect), display: flag, animate: animateFlag)
     }
 
     func showPanel(below rect: NSRect) {
