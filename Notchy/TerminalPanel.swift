@@ -96,10 +96,7 @@ class TerminalPanel: NSPanel {
     }
 
     @objc private func handleWindowDidResize(_ notification: Notification) {
-        // Only persist size while the user is actively dragging the resize
-        // handle. Programmatic and system-initiated resize events (e.g. content
-        // re-layout when Claude state changes) would otherwise clobber the
-        // user's preferred width.
+        NSLog("[Notchy] didResize  frame=\(frame.size) inLiveResize=\(inLiveResize)")
         guard inLiveResize else { return }
         UserDefaults.standard.set(Double(frame.width), forKey: Self.widthKey)
         if sessionStore.isTerminalExpanded {
@@ -108,11 +105,6 @@ class TerminalPanel: NSPanel {
         }
     }
 
-    // Lock the panel's width to whatever it currently is unless the user is
-    // actively live-resizing. Height/origin always pass through. This defeats
-    // any system- or content-driven resize that would otherwise change the
-    // user's preferred width — `handleToggleExpand` already preserves width
-    // when it calls setFrame, so the clamp is a no-op for our own calls.
     private func clampWidth(_ rect: NSRect) -> NSRect {
         guard !inLiveResize else { return rect }
         var clamped = rect
@@ -121,11 +113,24 @@ class TerminalPanel: NSPanel {
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        if frameRect.width != frame.width {
+            NSLog("[Notchy] setFrame  \(frame.size) -> \(frameRect.size) inLiveResize=\(inLiveResize) stack=\(Thread.callStackSymbols.prefix(8).joined(separator: " | "))")
+        }
         super.setFrame(clampWidth(frameRect), display: flag)
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool, animate animateFlag: Bool) {
+        if frameRect.width != frame.width {
+            NSLog("[Notchy] setFrame:animate  \(frame.size) -> \(frameRect.size) inLiveResize=\(inLiveResize) stack=\(Thread.callStackSymbols.prefix(8).joined(separator: " | "))")
+        }
         super.setFrame(clampWidth(frameRect), display: flag, animate: animateFlag)
+    }
+
+    override func setContentSize(_ size: NSSize) {
+        if size.width != frame.size.width {
+            NSLog("[Notchy] setContentSize  \(frame.size) -> \(size) inLiveResize=\(inLiveResize) stack=\(Thread.callStackSymbols.prefix(8).joined(separator: " | "))")
+        }
+        super.setContentSize(size)
     }
 
     func showPanel(below rect: NSRect) {
