@@ -16,16 +16,25 @@ class TerminalPanel: NSPanel {
     private static let defaultHeight: CGFloat = 160
     private static let minWidth: CGFloat = 320
     private static let minHeight: CGFloat = 100
+    private static let maxWidth: CGFloat = 900
+    private static let maxHeight: CGFloat = 720
+
+    private static func sanitize(_ value: Double, min: CGFloat, max: CGFloat, fallback: CGFloat) -> CGFloat {
+        let v = CGFloat(value)
+        guard v >= min else { return fallback }
+        return Swift.min(v, max)
+    }
 
     init(sessionStore: SessionStore) {
         self.sessionStore = sessionStore
 
-        // Restore the user's previously-adjusted size. Fall back to a reasonable
-        // default on first launch or if the persisted value is below our min.
+        // Restore the user's previously-adjusted size, clamping to sane bounds.
+        // A window manager keystroke or runaway resize could otherwise persist
+        // a screen-sized value that makes the panel reappear gigantic.
         let savedWidth = UserDefaults.standard.double(forKey: Self.widthKey)
         let savedHeight = UserDefaults.standard.double(forKey: Self.heightKey)
-        let initialWidth = savedWidth >= Double(Self.minWidth) ? CGFloat(savedWidth) : Self.defaultWidth
-        let initialHeight = savedHeight >= Double(Self.minHeight) ? CGFloat(savedHeight) : Self.defaultHeight
+        let initialWidth = Self.sanitize(savedWidth, min: Self.minWidth, max: Self.maxWidth, fallback: Self.defaultWidth)
+        let initialHeight = Self.sanitize(savedHeight, min: Self.minHeight, max: Self.maxHeight, fallback: Self.defaultHeight)
 
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: initialWidth, height: initialHeight),
@@ -45,6 +54,7 @@ class TerminalPanel: NSPanel {
         animationBehavior = .none
         hidesOnDeactivate = false
         minSize = NSSize(width: Self.minWidth, height: Self.minHeight)
+        maxSize = NSSize(width: Self.maxWidth, height: Self.maxHeight)
 
         let contentView = PanelContentView(
             sessionStore: sessionStore,
@@ -98,10 +108,12 @@ class TerminalPanel: NSPanel {
     @objc private func handleWindowDidResize(_ notification: Notification) {
         NSLog("[Notchy] didResize  frame=\(frame.size) inLiveResize=\(inLiveResize)")
         guard inLiveResize else { return }
-        UserDefaults.standard.set(Double(frame.width), forKey: Self.widthKey)
+        let clampedWidth = min(max(frame.width, Self.minWidth), Self.maxWidth)
+        UserDefaults.standard.set(Double(clampedWidth), forKey: Self.widthKey)
         if sessionStore.isTerminalExpanded {
-            expandedHeight = frame.height
-            UserDefaults.standard.set(Double(frame.height), forKey: Self.heightKey)
+            let clampedHeight = min(max(frame.height, Self.minHeight), Self.maxHeight)
+            expandedHeight = clampedHeight
+            UserDefaults.standard.set(Double(clampedHeight), forKey: Self.heightKey)
         }
     }
 
