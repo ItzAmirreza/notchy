@@ -10,7 +10,7 @@
 		</data>
 		<key>Resources/Assets.car</key>
 		<data>
-		FhLJGEW2fmjSCS9zC8mCA381n4s=
+		RVTPpXuNlYHXZ5Vpu0KHaV/XDsg=
 		</data>
 		<key>Resources/taskCompleted.mp3</key>
 		<data>
@@ -27,19 +27,19 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			YghSBBxdPwX10ShCS8WRlbyHbJo=
+			iwNc/cZq7xmlyjzJWAEUrbd8clA=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"620852041c5d3f05f5d128424bc59195bc876c9a"</string>
+			<string>cdhash H"8b035cfdc66aef19a5ca3cc9580114adb77c7250"</string>
 		</dict>
 		<key>MacOS/__preview.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			6qFmMJoDxiFnkcaneIMhcnv34+E=
+			jtoDnbnTCCxBmed3i5TKc2c2/mE=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"eaa166309a03c6216791c6a7788321727bf7e3e1"</string>
+			<string>cdhash H"8eda039db9d3082c4199e7778b94ca736736fe61"</string>
 		</dict>
 		<key>Resources/AppIcon.icns</key>
 		<dict>
@@ -52,7 +52,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			kk3G5kV2Dh7ow2Qp+lPMs//s4lLD6PbR7aQtHEfEKcM=
+			VMwHysf2vrwAk+opd4VIxJJa1eXZy9XakZW+WGWVHo8=
 			</data>
 		</dict>
 		<key>Resources/taskCompleted.mp3</key>

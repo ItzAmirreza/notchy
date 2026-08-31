@@ -42,6 +42,7 @@ class SessionStore {
     }
 
     init() {
+        ClaudeHookMonitor.shared.start()
         // Defer timer setup to next run loop iteration
         DispatchQueue.main.async { [weak self] in
             self?.startPolling()
@@ -83,7 +84,11 @@ class SessionStore {
         let detectedTTYs = Set(detected.map(\.tty))
 
         // Remove sessions whose claude process is gone
-        let removedIds = sessions.filter { !detectedTTYs.contains($0.tty) }.map(\.id)
+        let removedSessions = sessions.filter { !detectedTTYs.contains($0.tty) }
+        for removed in removedSessions {
+            ClaudeHookMonitor.shared.clear(pid: removed.pid)
+        }
+        let removedIds = removedSessions.map(\.id)
         sessions.removeAll { removedIds.contains($0.id) }
         if let activeId = activeSessionId, removedIds.contains(activeId) {
             activeSessionId = sessions.first?.id
@@ -95,14 +100,15 @@ class SessionStore {
                 // Update name if it changed
                 sessions[index].sessionName = claudeSession.sessionName
                 sessions[index].itermSessionId = claudeSession.itermSessionId
+                sessions[index].pid = claudeSession.pid
 
                 // Classify status from contents
-                let newStatus = ITermDetector.classifyStatus(from: claudeSession.contents)
+                let newStatus = Self.effectiveStatus(for: claudeSession)
                 updateTerminalStatus(sessions[index].id, status: newStatus)
             } else {
                 // New Claude session detected
                 var session = TerminalSession(claudeSession: claudeSession)
-                let newStatus = ITermDetector.classifyStatus(from: claudeSession.contents)
+                let newStatus = Self.effectiveStatus(for: claudeSession)
                 session.terminalStatus = newStatus
                 sessions.append(session)
 
@@ -112,6 +118,16 @@ class SessionStore {
                 }
             }
         }
+    }
+
+    /// Buffer classification, overridden to .working while Claude Code hooks
+    /// report background tasks (subagents, workflows) still running for this pid
+    private static func effectiveStatus(for claudeSession: ClaudeSession) -> TerminalStatus {
+        let status = ITermDetector.classifyStatus(from: claudeSession.contents)
+        if status == .idle && ClaudeHookMonitor.shared.isBusy(pid: claudeSession.pid) {
+            return .working
+        }
+        return status
     }
 
     // MARK: - Session Actions

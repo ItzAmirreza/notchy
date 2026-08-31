@@ -5,6 +5,23 @@ class ClickThroughHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// Appends a line to /tmp/notchy-resize.log. NSLog messages get redacted as
+/// <private> in `log show`, so we mirror to a file we can actually inspect.
+fileprivate func resizeLog(_ message: @autoclosure () -> String) {
+    let line = "[\(Date().timeIntervalSince1970)] \(message())\n"
+    let path = "/tmp/notchy-resize.log"
+    if let data = line.data(using: .utf8) {
+        if let handle = try? FileHandle(forWritingTo: URL(fileURLWithPath: path)) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: URL(fileURLWithPath: path))
+        }
+    }
+    NSLog("%@", line)
+}
+
 class TerminalPanel: NSPanel {
     private let sessionStore: SessionStore
     private static let collapsedHeight: CGFloat = 44
@@ -106,7 +123,24 @@ class TerminalPanel: NSPanel {
     }
 
     @objc private func handleWindowDidResize(_ notification: Notification) {
-        NSLog("[Notchy] didResize  frame=\(frame.size) inLiveResize=\(inLiveResize)")
+        let widthOversize = frame.width > Self.maxWidth
+        let heightOversize = frame.height > Self.maxHeight
+        resizeLog("didResize frame=\(frame.size) inLiveResize=\(inLiveResize) oversize=(\(widthOversize),\(heightOversize))")
+
+        // Snap back if anything grew the panel past our max bounds. Catches
+        // paths that bypass our setFrame override (SwiftUI NSHostingView via
+        // setContentSize, AppKit private API, etc). AppKit's maxSize property
+        // only enforces user-drag resizes — programmatic ones are free to
+        // exceed it, so we have to clamp on the trailing edge.
+        if widthOversize || heightOversize {
+            var corrected = frame
+            if widthOversize { corrected.size.width = Self.maxWidth }
+            if heightOversize { corrected.size.height = Self.maxHeight }
+            resizeLog("  -> snap back to \(corrected.size)")
+            super.setFrame(corrected, display: true)
+            return
+        }
+
         guard inLiveResize else { return }
         let clampedWidth = min(max(frame.width, Self.minWidth), Self.maxWidth)
         UserDefaults.standard.set(Double(clampedWidth), forKey: Self.widthKey)
@@ -126,23 +160,29 @@ class TerminalPanel: NSPanel {
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
         if frameRect.width != frame.width {
-            NSLog("[Notchy] setFrame  \(frame.size) -> \(frameRect.size) inLiveResize=\(inLiveResize) stack=\(Thread.callStackSymbols.prefix(8).joined(separator: " | "))")
+            resizeLog("setFrame \(frame.size) -> \(frameRect.size) inLiveResize=\(inLiveResize)\n  stack=\(Thread.callStackSymbols.prefix(10).joined(separator: "\n         "))")
         }
         super.setFrame(clampWidth(frameRect), display: flag)
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool, animate animateFlag: Bool) {
         if frameRect.width != frame.width {
-            NSLog("[Notchy] setFrame:animate  \(frame.size) -> \(frameRect.size) inLiveResize=\(inLiveResize) stack=\(Thread.callStackSymbols.prefix(8).joined(separator: " | "))")
+            resizeLog("setFrame:animate \(frame.size) -> \(frameRect.size) inLiveResize=\(inLiveResize)\n  stack=\(Thread.callStackSymbols.prefix(10).joined(separator: "\n         "))")
         }
         super.setFrame(clampWidth(frameRect), display: flag, animate: animateFlag)
     }
 
     override func setContentSize(_ size: NSSize) {
         if size.width != frame.size.width {
-            NSLog("[Notchy] setContentSize  \(frame.size) -> \(size) inLiveResize=\(inLiveResize) stack=\(Thread.callStackSymbols.prefix(8).joined(separator: " | "))")
+            resizeLog("setContentSize \(frame.size) -> \(size) inLiveResize=\(inLiveResize)\n  stack=\(Thread.callStackSymbols.prefix(10).joined(separator: "\n         "))")
         }
-        super.setContentSize(size)
+        // Clamp width here too — setContentSize bypasses our setFrame override
+        // when AppKit goes through internal paths.
+        var clamped = size
+        if !inLiveResize {
+            clamped.width = min(max(size.width, Self.minWidth), Self.maxWidth)
+        }
+        super.setContentSize(clamped)
     }
 
     func showPanel(below rect: NSRect) {
