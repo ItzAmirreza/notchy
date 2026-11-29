@@ -196,6 +196,7 @@ nonisolated class ITermDetector {
                     repeat with s in sessions of t
                         if unique ID of s is "\(sessionId)" then
                             select t
+                            set index of w to 1
                             return
                         end if
                     end repeat

@@ -283,17 +283,28 @@ class NotchWindow: NSPanel {
     private func detectNotchSize() {
         guard let screen = NSScreen.builtIn else { return }
 
+        // Defaults used when auxiliary-area reporting is unavailable or degenerate.
+        let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
+        let fallbackWidth: CGFloat = 180
+        let fallbackHeight: CGFloat = max(menuBarHeight, 25)
+
         if #available(macOS 12.0, *),
            let left = screen.auxiliaryTopLeftArea,
            let right = screen.auxiliaryTopRightArea {
-            // Notch spans the gap between the two auxiliary areas
-            notchWidth = right.minX - left.maxX
-            notchHeight = screen.frame.maxY - min(left.minY, right.minY)
+            // Notch spans the gap between the two auxiliary areas. Under certain
+            // transient screen states (sleep/wake, display reconfiguration), these
+            // rects can be degenerate — leading to dimensions the size of the whole
+            // screen if used directly. Validate before applying.
+            let candidateWidth = right.minX - left.maxX
+            let candidateHeight = screen.frame.maxY - min(left.minY, right.minY)
+            let widthOK = (100...400).contains(candidateWidth)
+            let heightOK = (20...60).contains(candidateHeight)
+            notchWidth = widthOK ? candidateWidth : fallbackWidth
+            notchHeight = heightOK ? candidateHeight : fallbackHeight
         } else {
             // No notch (external display, older Mac) — use sensible defaults
-            let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
-            notchWidth = 180
-            notchHeight = max(menuBarHeight, 25)
+            notchWidth = fallbackWidth
+            notchHeight = fallbackHeight
         }
     }
 

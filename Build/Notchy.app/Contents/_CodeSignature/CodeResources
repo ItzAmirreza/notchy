@@ -10,15 +10,7 @@
 		</data>
 		<key>Resources/Assets.car</key>
 		<data>
-		TmmAHvS1+haHFAXW33UMZSouueU=
-		</data>
-		<key>Resources/SwiftTerm_SwiftTerm.bundle/Contents/Info.plist</key>
-		<data>
-		qGjKeF/nITYGSipKpDQ9n6f3sC8=
-		</data>
-		<key>Resources/SwiftTerm_SwiftTerm.bundle/Contents/Resources/default.metallib</key>
-		<data>
-		Y1IJrNYPiAnogh/U9hMvFKJngQs=
+		RVTPpXuNlYHXZ5Vpu0KHaV/XDsg=
 		</data>
 		<key>Resources/taskCompleted.mp3</key>
 		<data>
@@ -31,6 +23,24 @@
 	</dict>
 	<key>files2</key>
 	<dict>
+		<key>MacOS/Notchy.debug.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			iwNc/cZq7xmlyjzJWAEUrbd8clA=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"8b035cfdc66aef19a5ca3cc9580114adb77c7250"</string>
+		</dict>
+		<key>MacOS/__preview.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			jtoDnbnTCCxBmed3i5TKc2c2/mE=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"8eda039db9d3082c4199e7778b94ca736736fe61"</string>
+		</dict>
 		<key>Resources/AppIcon.icns</key>
 		<dict>
 			<key>hash2</key>
@@ -42,21 +52,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			/mJrIlhvZ0n/H2KQXzASVMQrlnYUqUlLFaRPDznSM+w=
-			</data>
-		</dict>
-		<key>Resources/SwiftTerm_SwiftTerm.bundle/Contents/Info.plist</key>
-		<dict>
-			<key>hash2</key>
-			<data>
-			5oGBwPur7Fw2Brwvab2BUu+AhYy7nfUJj34X/PPdb+w=
-			</data>
-		</dict>
-		<key>Resources/SwiftTerm_SwiftTerm.bundle/Contents/Resources/default.metallib</key>
-		<dict>
-			<key>hash2</key>
-			<data>
-			Ku+UIoSx79ctxt4HKib2Z2gxZKkKLD+hsZm4nBqBUGk=
+			VMwHysf2vrwAk+opd4VIxJJa1eXZy9XakZW+WGWVHo8=
 			</data>
 		</dict>
 		<key>Resources/taskCompleted.mp3</key>

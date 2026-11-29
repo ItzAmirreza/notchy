@@ -42,6 +42,7 @@ class SessionStore {
     }
 
     init() {
+        ClaudeHookMonitor.shared.start()
         // Defer timer setup to next run loop iteration
         DispatchQueue.main.async { [weak self] in
             self?.startPolling()
@@ -83,7 +84,11 @@ class SessionStore {
         let detectedTTYs = Set(detected.map(\.tty))
 
         // Remove sessions whose claude process is gone
-        let removedIds = sessions.filter { !detectedTTYs.contains($0.tty) }.map(\.id)
+        let removedSessions = sessions.filter { !detectedTTYs.contains($0.tty) }
+        for removed in removedSessions {
+            ClaudeHookMonitor.shared.clear(pid: removed.pid)
+        }
+        let removedIds = removedSessions.map(\.id)
         sessions.removeAll { removedIds.contains($0.id) }
         if let activeId = activeSessionId, removedIds.contains(activeId) {
             activeSessionId = sessions.first?.id
@@ -95,14 +100,15 @@ class SessionStore {
                 // Update name if it changed
                 sessions[index].sessionName = claudeSession.sessionName
                 sessions[index].itermSessionId = claudeSession.itermSessionId
+                sessions[index].pid = claudeSession.pid
 
                 // Classify status from contents
-                let newStatus = ITermDetector.classifyStatus(from: claudeSession.contents)
+                let newStatus = Self.effectiveStatus(for: claudeSession)
                 updateTerminalStatus(sessions[index].id, status: newStatus)
             } else {
                 // New Claude session detected
                 var session = TerminalSession(claudeSession: claudeSession)
-                let newStatus = ITermDetector.classifyStatus(from: claudeSession.contents)
+                let newStatus = Self.effectiveStatus(for: claudeSession)
                 session.terminalStatus = newStatus
                 sessions.append(session)
 
@@ -114,10 +120,21 @@ class SessionStore {
         }
     }
 
+    /// Buffer classification, overridden to .working while Claude Code hooks
+    /// report background tasks (subagents, workflows) still running for this pid
+    private static func effectiveStatus(for claudeSession: ClaudeSession) -> TerminalStatus {
+        let status = ITermDetector.classifyStatus(from: claudeSession.contents)
+        if status == .idle && ClaudeHookMonitor.shared.isBusy(pid: claudeSession.pid) {
+            return .working
+        }
+        return status
+    }
+
     // MARK: - Session Actions
 
     func selectSession(_ id: UUID) {
         activeSessionId = id
+        focusSession(id)
     }
 
     func focusSession(_ id: UUID) {
@@ -131,6 +148,10 @@ class SessionStore {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         if sessions[index].terminalStatus != status {
             let previous = sessions[index].terminalStatus
+            // Don't let idle overwrite taskCompleted — keep the green checkmark
+            // until Claude starts working again
+            // Keep green checkmark until Claude starts working again
+            if previous == .taskCompleted && (status == .idle || status == .waitingForInput) { return }
             sessions[index].terminalStatus = status
             updateSleepPrevention()
 
@@ -145,22 +166,11 @@ class SessionStore {
             }
             else if status == .idle && previous == .working {
                 // Delay 3s before treating as "task completed"
-                let workingStartedAt = sessions[index].workingStartedAt
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(3))
                     guard let idx = self.sessions.firstIndex(where: { $0.id == id }),
                           self.sessions[idx].terminalStatus == .idle else { return }
-                    // Only trigger taskCompleted for tasks that ran >10s
-                    if let started = workingStartedAt, Date().timeIntervalSince(started) < 10 {
-                        return
-                    }
                     SessionStore.shared.updateTerminalStatus(id, status: .taskCompleted)
-                    // Auto-clear taskCompleted after 3 seconds
-                    try? await Task.sleep(for: .seconds(3))
-                    guard let idx2 = self.sessions.firstIndex(where: { $0.id == id }),
-                          self.sessions[idx2].terminalStatus == .taskCompleted else { return }
-                    self.sessions[idx2].terminalStatus = .idle
-                    NotificationCenter.default.post(name: .NotchyNotchStatusChanged, object: nil)
                 }
             }
         }
@@ -172,6 +182,7 @@ class SessionStore {
         guard let url = Bundle.main.url(forResource: name, withExtension: "mp3") else { return }
         do {
             audioPlayer = try AVAudioPlayer(contentsOf: url)
+            audioPlayer?.volume = 1.5
             audioPlayer?.play()
             lastSoundPlayedAt = now
         } catch {}

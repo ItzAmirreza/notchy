@@ -10,6 +10,13 @@ Open `Notchy.xcodeproj` in Xcode and build (Cmd+B). Or from the command line:
 xcodebuild -project Notchy.xcodeproj -scheme Notchy -configuration Debug build
 ```
 
+After a command-line build, copy the freshly-built `.app` from DerivedData over `Build/Notchy.app` so the in-repo binary stays current (the running app launches from this path):
+
+```bash
+rm -rf Build/Notchy.app
+cp -R "$(xcodebuild -project Notchy.xcodeproj -scheme Notchy -configuration Debug -showBuildSettings | awk -F' = ' '/ BUILT_PRODUCTS_DIR /{print $2}')/Notchy.app" Build/Notchy.app
+```
+
 There are no tests or linting configured yet.
 
 ## Overview

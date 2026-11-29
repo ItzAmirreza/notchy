@@ -49,48 +49,31 @@ struct PanelContentView: View {
                 .fill(Color.black)
                 .frame(height: 10)
 
-            // Top bar: tabs + controls
-            HStack(spacing: 8) {
-                ZStack {
-                    Button(action: { sessionStore.isPinned.toggle() }) {
-                        Image(systemName: sessionStore.isPinned ? "pin.fill" : "pin")
-                            .font(.system(size: 12, weight: .medium))
-                            .rotationEffect(.degrees(sessionStore.isPinned ? 0 : 45))
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundColor(.white.opacity(foregroundOpacity))
-                    .help(sessionStore.isPinned ? "Unpin panel" : "Pin panel open")
+            // Top bar: pin + tabs (tabs wrap to additional rows when there are many sessions)
+            HStack(alignment: .top, spacing: 8) {
+                Button(action: { sessionStore.isPinned.toggle() }) {
+                    Image(systemName: sessionStore.isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 12, weight: .medium))
+                        .rotationEffect(.degrees(sessionStore.isPinned ? 0 : 45))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
-                .padding(.trailing, -4)
+                .buttonStyle(.plain)
+                .foregroundColor(.white.opacity(foregroundOpacity))
+                .help(sessionStore.isPinned ? "Unpin panel" : "Pin panel open")
                 .padding(.leading, -10)
 
-                Rectangle()
-                    .foregroundColor(.clear)
-                    .frame(height: 12)
-                    .overlay(
-                        WindowDragArea(onDoubleClick: {
-                            sessionStore.isTerminalExpanded.toggle()
-                            onToggleExpand?()
-                        })
-                        .frame(height: 200)
-                    )
-
                 SessionTabBar(sessionStore: sessionStore)
-
-                Rectangle()
-                    .foregroundColor(.clear)
-                    .frame(height: 12)
-                    .overlay(
-                        WindowDragArea(onDoubleClick: {
-                            sessionStore.isTerminalExpanded.toggle()
-                            onToggleExpand?()
-                        })
-                        .frame(height: 200)
-                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 3)
             }
             .padding(.horizontal, 12)
+            .background(
+                WindowDragArea(onDoubleClick: {
+                    sessionStore.isTerminalExpanded.toggle()
+                    onToggleExpand?()
+                })
+            )
             .background(Color(nsColor: NSColor(white: 0.14, alpha: 1.0)).opacity(chromeBackgroundOpacity))
 
             if sessionStore.isTerminalExpanded {
